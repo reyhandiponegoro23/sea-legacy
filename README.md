@@ -1,26 +1,25 @@
-# Sea Legacy — Island Adventure
+# Sea Legacy 3D — Island Adventure
 
-Game browser RPG aksi 2.5D orisinal, terinspirasi dari genre open-world pirate adventure.
+Prototype game petualangan RPG 3D berbasis browser menggunakan Three.js.
 
 ## Cara main
-- Buka `index.html` di browser modern atau jalankan melalui GitHub Pages.
 - **WASD**: bergerak
-- **Klik mouse**: serangan jarak dekat/energi
+- **Klik mouse**: menyerang musuh terdekat
 - **1**: Flame Burst
 - **2**: Wave Dash
 - **3**: Sky Impact
-- **E**: interaksi / pindah pulau saat berada di pulau lain
+- **E**: mengambil quest saat dekat Kapten Raka
 
-## Fitur prototype
-- Tiga pulau dengan level rekomendasi berbeda.
-- Musuh, HP, serangan, XP, level, dan mata uang Beli.
-- Quest sederhana dan tiga kemampuan dengan cooldown.
-- Kamera mengikuti pemain.
-- Tidak memakai aset, karakter, nama buah, atau peta milik Blox Fruits.
+## Fitur
+- Pulau 3D dengan laut, pepohonan, dan desa kecil.
+- Kamera 3D mengikuti karakter.
+- NPC pemberi quest.
+- Musuh hanya muncul setelah quest dimulai, bukan berkeliaran di map.
+- XP, level, HP, Beli, dan tiga skill.
 
-## Menjalankan di GitHub Pages
+## GitHub Pages
 1. Buka **Settings → Pages**.
 2. Pilih **Deploy from a branch**, branch `main`, folder `/ (root)`, lalu Save.
-3. Tunggu proses deploy selesai, lalu buka URL Pages yang diberikan GitHub.
+3. Buka URL Pages yang diberikan GitHub setelah deployment selesai.
 
-Ini adalah prototype single-player. Akun online, multiplayer sungguhan, kapal yang bisa dikendarai, inventori, dan penyimpanan cloud belum dibuat.
+Three.js dimuat dari CDN, jadi game memerlukan koneksi internet saat dibuka. Ini prototype single-player; multiplayer online dan penyimpanan cloud belum tersedia.
