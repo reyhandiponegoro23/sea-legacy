@@ -31,9 +31,9 @@ if(!window.THREE){document.getElementById('start').innerHTML='<div class="card">
 const THREE=window.THREE;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x79cfe8);scene.fog=new THREE.Fog(0x79cfe8,55,145);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,350);camera.position.set(0,10,15);
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xd9f7ff,0x54704b,2.0));
-const sun=new THREE.DirectionalLight(0xfff1cf,2.5);sun.position.set(-25,40,20);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9f7ff,0x54704b,2.25));
+const sun=new THREE.DirectionalLight(0xfff1cf,2.5);sun.position.set(-25,40,20);sun.castShadow=true;sun.shadow.mapSize.set(3072,3072);sun.shadow.camera.left=-38;sun.shadow.camera.right=38;sun.shadow.camera.top=38;sun.shadow.camera.bottom=-38;sun.shadow.bias=-0.00025;scene.add(sun);
 const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
 const water=new THREE.Mesh(new THREE.PlaneGeometry(500,500),mat(0x269fc4,.35));water.rotation.x=-Math.PI/2;water.position.y=-1.2;scene.add(water);
 const sand=mat(0xe7ca83),grass=mat(0x5caa65),darkGrass=mat(0x36794a),wood=mat(0x80502e),leaf=mat(0x287c4b),leaf2=mat(0x3f9b58),stone=mat(0x82959a),gold=mat(0xffd36b),blue=mat(0x276fc0),skin=mat(0xf0c39c),enemyMat=mat(0xb94f43);
@@ -42,7 +42,7 @@ const island= new THREE.Group();scene.add(island);
 let base=addMesh(new THREE.CylinderGeometry(24,27,3,64),sand,0,-.2,0,island);base.scale.z=.78;
 let top=addMesh(new THREE.CylinderGeometry(22.5,24,1.2,64),grass,0,1.15,0,island);top.scale.z=.78;
 function tree(x,z,s=1){let g=new THREE.Group();island.add(g);addMesh(new THREE.CylinderGeometry(.22*s,.38*s,2.4*s,8),wood,x,2.1*s,z,g);let c=addMesh(new THREE.ConeGeometry(1.45*s,3.2*s,8),leaf,x,4.1*s,z,g);c.rotation.y=.3;addMesh(new THREE.ConeGeometry(1.1*s,2.5*s,8),leaf2,x,5*s,z,g)}
-for(let i=0;i<24;i++){let a=i*2.399,r=9+(i%5)*2.1,x=Math.cos(a)*r,z=Math.sin(a)*r*.76;if(Math.abs(x)<4&&z>1&&z<9)continue;tree(x,z,.7+(i%4)*.12)}
+for(let i=0;i<24;i++){let a=i*2.399,r=9+(i%5)*2.1,x=Math.cos(a)*r,z=Math.sin(a)*r*.76;if(Math.hypot(x,z)<6.5)continue;tree(x,z,.78+(i%4)*.15)}
 // Small tropical village
 function house(x,z){let g=new THREE.Group();island.add(g);addMesh(new THREE.BoxGeometry(4,2.5,3.4),wood,x,2.7,z,g);let roof=addMesh(new THREE.ConeGeometry(3.2,1.8,4),mat(0x8e4b32),x,4.75,z,g);roof.rotation.y=Math.PI/4;addMesh(new THREE.BoxGeometry(.85,1.6,.12),mat(0x34251d),x,2.25,z+1.72,g)}
 house(-9,-7);house(10,-9);
@@ -50,7 +50,10 @@ for(let i=0;i<9;i++){let x=(i-4)*3.8,z=-17-(i%3)*2;addMesh(new THREE.SphereGeome
 // Quest giver NPC
 const npc=new THREE.Group();scene.add(npc);addMesh(new THREE.CylinderGeometry(.48,.58,1.4,10),mat(0x315e8f),0,1.7,5,npc);addMesh(new THREE.SphereGeometry(.43,16,12),skin,0,2.65,5,npc);addMesh(new THREE.ConeGeometry(.5,.65,8),gold,0,3.2,5,npc);addMesh(new THREE.BoxGeometry(.7,.12,.1),mat(0x29221e),0,2.65,5.4,npc);
 const marker=addMesh(new THREE.TorusGeometry(.9,.08,8,24),gold,0,.15,5,npc);marker.rotation.x=Math.PI/2;
-const player=new THREE.Group();scene.add(player);const body=addMesh(new THREE.CylinderGeometry(.43,.55,1.35,12),blue,0,1.15,0,player);addMesh(new THREE.SphereGeometry(.4,16,12),skin,0,2.05,0,player);addMesh(new THREE.BoxGeometry(.6,.12,.13),mat(0x27384b),0,2.12,.36,player);addMesh(new THREE.BoxGeometry(.22,.7,.25),mat(0x27384b),-.25,.25,0,player);addMesh(new THREE.BoxGeometry(.22,.7,.25),mat(0x27384b),.25,.25,0,player);
+const player=new THREE.Group();scene.add(player);
+const pants=mat(0x263c58),boots=mat(0x302a29),shirt=mat(0x1769bd),trim=mat(0xf0bd55),hair=mat(0x493326);
+addMesh(new THREE.CylinderGeometry(.43,.53,1.28,16),shirt,0,1.28,0,player);addMesh(new THREE.SphereGeometry(.43,20,16),skin,0,2.16,0,player);addMesh(new THREE.SphereGeometry(.435,16,10,0,Math.PI*2,0,Math.PI*.48),hair,0,2.27,0,player);addMesh(new THREE.BoxGeometry(.62,.13,.13),mat(0x263342),0,2.17,.39,player);addMesh(new THREE.BoxGeometry(.48,.16,.5),trim,0,.72,0,player);
+for(const side of [-1,1]){addMesh(new THREE.BoxGeometry(.23,.72,.27),pants,side*.25,.39,0,player);addMesh(new THREE.BoxGeometry(.27,.18,.39),boots,side*.25,.09,.07,player);addMesh(new THREE.SphereGeometry(.16,12,10),shirt,side*.48,1.72,0,player);addMesh(new THREE.CapsuleGeometry(.13,.65,4,8),shirt,side*.53,1.32,0,player)}
 const sword=addMesh(new THREE.BoxGeometry(.12,.12,1.35),mat(0xd8e7ee),.65,1.25,.1,player);sword.rotation.x=.3;
 const state={hp:100,maxHp:100,level:1,xp:0,money:0,kills:0,quest:false,complete:false,attackCd:0,inv:0};let mobs=[],effects=[],cool=[0,0,0],keys={},camYaw=0,toastTime=0;
 const clock=new THREE.Clock();const ui=id=>document.getElementById(id);
@@ -69,7 +72,7 @@ addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);renderer.domElement
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 function update(dt){let forward=(keys.w?1:0)-(keys.s?1:0),side=(keys.d?1:0)-(keys.a?1:0);let v=new THREE.Vector3(side,0,-forward);if(v.lengthSq()>0){v.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),camYaw);player.position.addScaledVector(v,9*dt);player.rotation.y=Math.atan2(v.x,v.z)}
  player.position.x=THREE.MathUtils.clamp(player.position.x,-19,19);player.position.z=THREE.MathUtils.clamp(player.position.z,-17,17);player.position.y=0;
- let desired=new THREE.Vector3(player.position.x+Math.sin(camYaw)*12,9,player.position.z+Math.cos(camYaw)*12);camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(player.position.x,1.3,player.position.z);
+ let desired=new THREE.Vector3(player.position.x+Math.sin(camYaw)*11,7.2,player.position.z+Math.cos(camYaw)*11);camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(player.position.x,1.45,player.position.z);
  marker.rotation.z+=dt*1.4;water.position.z=Math.sin(performance.now()*.0003)*.25;
  for(let e of mobs){let dir=new THREE.Vector3().subVectors(player.position,e.position);let dist=dir.length();if(dist>1.8){dir.normalize();e.position.addScaledVector(dir,2.4*dt);e.rotation.y=Math.atan2(dir.x,dir.z)}else if(e.userData.atk<=0&&state.inv<=0){state.hp-=8;state.inv=.65;e.userData.atk=1.1;toast('Kamu terkena serangan!')}e.userData.atk=Math.max(0,e.userData.atk-dt)}
  state.attackCd=Math.max(0,state.attackCd-dt);state.inv=Math.max(0,state.inv-dt);cool=cool.map(x=>Math.max(0,x-dt));for(let i=0;i<3;i++)ui('cd'+(i+1)).textContent=cool[i]?'Tunggu '+cool[i].toFixed(1)+'s':'Siap';
