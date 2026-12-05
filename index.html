@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sea Legacy — Island Adventure</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071b2c;color:#fff;font-family:system-ui,Segoe UI,Arial}
+canvas{display:block;width:100vw;height:100vh;background:#75c8df}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 4px #001b2b}
+.panel{background:#071b2ddd;border:1px solid #8ee8ff66;border-radius:12px;padding:10px 13px;box-shadow:0 6px 20px #00152255}
+#stats{position:absolute;left:14px;top:14px;width:235px}
+#quest{position:absolute;right:14px;top:14px;width:260px}
+#skills{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px}
+.skill{min-width:76px;text-align:center;font-size:12px}
+.key{font-size:18px;font-weight:900;color:#8ee8ff}
+.bar{height:9px;background:#20384a;border-radius:8px;overflow:hidden;margin:4px 0 8px}.fill{height:100%;width:100%;background:linear-gradient(90deg,#22d3a6,#8dffd9)}
+#hint{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);font-size:13px;background:#071b2dcc;padding:7px 12px;border-radius:8px;white-space:nowrap}
+#toast{position:absolute;top:24%;left:50%;transform:translate(-50%,-50%);font-weight:900;font-size:24px;color:#fff;opacity:0;transition:opacity .25s;text-align:center}
+#start{position:fixed;inset:0;background:linear-gradient(#05283acc,#03101fee);display:grid;place-items:center;z-index:4}
+#start .card{width:min(520px,92vw);padding:28px;text-align:center;background:#092b40;border:1px solid #72e3ff66;border-radius:20px;box-shadow:0 20px 70px #0009}
+h1{margin:0;color:#8ee8ff;font-size:clamp(32px,7vw,54px);letter-spacing:2px}
+button{border:0;border-radius:10px;background:linear-gradient(135deg,#19c6c1,#1685d7);color:white;padding:12px 22px;font-size:16px;font-weight:800;cursor:pointer}
+small{color:#b6d6e6;line-height:1.6}#mobile{display:none;position:fixed;bottom:12px;left:12px;z-index:3;pointer-events:auto}
+@media(max-width:700px){#stats{width:190px;font-size:12px}#quest{width:180px;font-size:12px}#skills{bottom:8px}.skill{min-width:58px}#hint{bottom:88px;font-size:11px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div id="stats" class="panel"><b>⚓ SEA LEGACY</b><div id="level">Level 1 · Rookie</div>
+  <div style="font-size:11px">HP</div><div class="bar"><div id="hp" class="fill"></div></div>
+  <div style="font-size:11px">XP</div><div class="bar"><div id="xp" class="fill" style="background:linear-gradient(90deg,#e7b84b,#fff09b);width:0%"></div></div>
+  <div id="money"> ฿ 0 Beli</div><div id="island">Pulau: Dawn Shore</div>
+ </div>
+ <div id="quest" class="panel"><b>📜 QUEST</b><div id="questText">Kalahkan 3 Bandit Pantai</div><div id="questProgress">0 / 3</div><small>Hadiah: 120 XP · 80 Beli</small></div>
+ <div id="hint">WASD: bergerak · Klik: serang · 1/2/3: skill · E: interaksi</div>
+ <div id="skills">
+  <div class="panel skill"><div class="key">1</div><b>Flame Burst</b><div id="cd1">Siap</div></div>
+  <div class="panel skill"><div class="key">2</div><b>Wave Dash</b><div id="cd2">Siap</div></div>
+  <div class="panel skill"><div class="key">3</div><b>Sky Impact</b><div id="cd3">Siap</div></div>
+ </div>
+ <div id="toast"></div>
+</div>
+<div id="start"><div class="card"><h1>SEA LEGACY</h1><p>Jelajahi lautan, taklukkan pulau, kumpulkan kekuatan, dan jadilah legenda!</p><p><b>Demo RPG aksi dunia terbuka 2.5D</b></p><small>Terinspirasi dari genre petualangan bajak laut dan game RPG buah kekuatan — dengan dunia, karakter, dan kemampuan orisinal.</small><br><br><button id="play">MULAI PETUALANGAN</button><p><small>Disarankan dimainkan di laptop / PC.</small></p></div></div>
+<script>
+(()=> {
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio||1,2);
+function resize(){W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+const keys={}, mouse={x:W/2,y:H/2,down:false};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['1','2','3',' '].includes(e.key))e.preventDefault();});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+canvas.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
+canvas.addEventListener('mousedown',()=>{mouse.down=true;attack()});addEventListener('mouseup',()=>mouse.down=false);
+const player={x:0,y:0,r:15,hp:100,maxHp:100,level:1,xp:0,money:0,dir:0,attackCd:0,inv:0};
+let mobs=[],particles=[],projectiles=[],kills=0,questDone=false,toastTimer=0,activeIsland=0;
+const islands=[
+ {name:'Dawn Shore',cx:0,cy:0,rx:610,ry:430,ground:'#e9cf8b',edge:'#b68a53',level:1},
+ {name:'Whisper Jungle',cx:1150,cy:-500,rx:560,ry:400,ground:'#5f9b58',edge:'#326b43',level:8},
+ {name:'Ember Ridge',cx:2250,cy:250,rx:600,ry:430,ground:'#b87955',edge:'#75483c',level:18}
+];
+const enemyTypes=[
+ {name:'Bandit Pantai',hp:45,damage:7,xp:28,money:12,color:'#b94d45',speed:48},
+ {name:'Penjaga Rimba',hp:105,damage:12,xp:65,money:26,color:'#567c49',speed:56},
+ {name:'Prajurit Bara',hp:190,damage:18,xp:120,money:55,color:'#d36c37',speed:62}
+];
+function islandAt(x,y){for(let i=0;i<islands.length;i++){let a=islands[i];if(((x-a.cx)/a.rx)**2+((y-a.cy)/a.ry)**2<1)return i}return -1}
+function spawn(){mobs=[];for(let i=0;i<13;i++){let a=islands[activeIsland],ang=Math.random()*Math.PI*2,rad=.2+Math.random()*.65;let t=enemyTypes[activeIsland];mobs.push({x:a.cx+Math.cos(ang)*a.rx*rad,y:a.cy+Math.sin(ang)*a.ry*rad,hp:t.hp,maxHp:t.hp,r:15+activeIsland*2,damage:t.damage,xp:t.xp,money:t.money,color:t.color,speed:t.speed,name:t.name,hit:0,atk:0})}}
+function notify(t){let el=document.getElementById('toast');el.textContent=t;el.style.opacity=1;toastTimer=1.7}
+function addXP(v){player.xp+=v;let need=100+(player.level-1)*65;while(player.xp>=need){player.xp-=need;player.level++;player.maxHp+=12;player.hp=player.maxHp;notify('LEVEL UP! Level '+player.level);need=100+(player.level-1)*65}}
+function attack(){if(player.attackCd>0)return;player.attackCd=.38;let wx=mouse.x-W/2+cam.x,wy=mouse.y-H/2+cam.y;let ang=Math.atan2(wy-player.y,wx-player.x);player.dir=ang;projectiles.push({x:player.x+Math.cos(ang)*20,y:player.y+Math.sin(ang)*20,vx:Math.cos(ang)*520,vy:Math.sin(ang)*520,life:.48,damage:22+player.level*3,color:'#f4e6a4',r:6})}
+let cooldown=[0,0,0];
+function skill(n){if(cooldown[n-1]>0)return;let cd=[5,7,10][n-1];cooldown[n-1]=cd;
+ if(n===1){for(let m of mobs){if(Math.hypot(m.x-player.x,m.y-player.y)<155){m.hp-=48+player.level*5;m.hit=.2}}for(let i=0;i<22;i++){let a=Math.random()*Math.PI*2;particles.push({x:player.x,y:player.y,vx:Math.cos(a)*150,vy:Math.sin(a)*150,life:.45,color:'#ff9b45',r:5})}notify('FLAME BURST!')}
+ if(n===2){let dx=keys.d?1:keys.a?-1:Math.cos(player.dir),dy=keys.s?1:keys.w?-1:Math.sin(player.dir),l=Math.hypot(dx,dy)||1;player.x+=dx/l*190;player.y+=dy/l*190;particles.push({x:player.x,y:player.y,life:.4,vx:0,vy:0,color:'#70e9ff',r:32});notify('WAVE DASH!')}
+ if(n===3){let hit=0;for(let m of mobs){if(Math.hypot(m.x-player.x,m.y-player.y)<235){m.hp-=100+player.level*10;m.hit=.3;hit++}}for(let i=0;i<36;i++){let a=Math.random()*Math.PI*2;particles.push({x:player.x,y:player.y,vx:Math.cos(a)*260,vy:Math.sin(a)*260,life:.6,color:'#b9a2ff',r:7})}notify('SKY IMPACT! '+hit+' target')}
+}
+addEventListener('keydown',e=>{if(e.repeat)return;if(e.key==='1')skill(1);if(e.key==='2')skill(2);if(e.key==='3')skill(3);if(e.key.toLowerCase()==='e')interact()});
+function interact(){let i=islandAt(player.x,player.y);if(i!==activeIsland){if(i>=0){if(player.level>=islands[i].level){activeIsland=i;spawn();kills=0;questDone=false;notify('Tiba di '+islands[i].name)}else notify('Butuh level '+islands[i].level+' untuk masuk!')}else notify('Cari pulau berikutnya di lautan!')}else notify('Kamu berada di '+islands[i].name)}
+let cam={x:0,y:0};
+function drawWorld(){ctx.fillStyle='#58b9d1';ctx.fillRect(0,0,W,H);
+ for(let i=0;i<110;i++){let x=((i*173-cam.x*.23)% (W+80)+W+80)%(W+80)-40,y=((i*97-cam.y*.23)%(H+80)+H+80)%(H+80)-40;ctx.strokeStyle='#b9f1ee55';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,8+(i%4)*3,.2,2.5);ctx.stroke()}
+ for(let a of islands){let sx=a.cx-cam.x+W/2,sy=a.cy-cam.y+H/2;ctx.save();ctx.translate(sx,sy);
+ ctx.fillStyle='#174b4d55';ctx.beginPath();ctx.ellipse(0,18,a.rx+18,a.ry+18,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=a.edge;ctx.beginPath();ctx.ellipse(0,0,a.rx,a.ry,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=a.ground;ctx.beginPath();ctx.ellipse(0,-10,a.rx*.96,a.ry*.95,0,0,Math.PI*2);ctx.fill();
+ for(let i=0;i<35;i++){let ang=i*2.399,rr=.25+(i%7)*.095,x=Math.cos(ang)*a.rx*rr,y=Math.sin(ang)*a.ry*rr;if((x/a.rx)**2+(y/a.ry)**2>.78)continue;
+ if(a===islands[1]){ctx.fillStyle='#285b3c';ctx.beginPath();ctx.arc(x,y,15,0,Math.PI*2);ctx.fill();ctx.fillStyle='#47834c';ctx.beginPath();ctx.arc(x-3,y-5,12,0,Math.PI*2);ctx.fill()}
+ else {ctx.fillStyle=a===islands[2]?'#6e5145':'#397f58';ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.fill();ctx.fillStyle=a===islands[2]?'#d88c55':'#54a86b';ctx.beginPath();ctx.arc(x-3,y-5,9,0,Math.PI*2);ctx.fill()}
+ }
+ ctx.restore()}
+}
+function circle(x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+function drawActor(x,y,r,color,angle,isPlayer=false){let sx=x-cam.x+W/2,sy=y-cam.y+H/2;ctx.save();ctx.translate(sx,sy);
+ ctx.fillStyle='#12334455';ctx.beginPath();ctx.ellipse(0,r*.8,r*1.15,r*.45,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(0,0,r*.78,r,0,0,Math.PI*2);ctx.fill();
+ circle(0,-r*.68,r*.62,isPlayer?'#f3c89d':'#e5b08c');
+ ctx.strokeStyle=isPlayer?'#263a66':'#3b2525';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(angle)*r*1.5,Math.sin(angle)*r*1.5);ctx.stroke();
+ if(isPlayer){ctx.fillStyle='#193d65';ctx.fillRect(-r*.8,-r*.2,r*1.6,r*.8);ctx.fillStyle='#f6dc8c';ctx.fillRect(-r*.7,r*.48,r*.55,r*.3);ctx.fillRect(r*.15,r*.48,r*.55,r*.3)}
+ ctx.restore()}
+function update(dt){let dx=(keys.d?1:0)-(keys.a?1:0),dy=(keys.s?1:0)-(keys.w?1:0),l=Math.hypot(dx,dy);if(l){dx/=l;dy/=l;player.x+=dx*230*dt;player.y+=dy*230*dt;player.dir=Math.atan2(dy,dx)}
+ player.x=Math.max(-500,Math.min(2900,player.x));player.y=Math.max(-1000,Math.min(900,player.y));
+ cam.x+=(player.x-cam.x)*Math.min(1,dt*8);cam.y+=(player.y-cam.y)*Math.min(1,dt*8);
+ player.attackCd=Math.max(0,player.attackCd-dt);player.inv=Math.max(0,player.inv-dt);cooldown=cooldown.map(v=>Math.max(0,v-dt));
+ for(let p of projectiles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;for(let m of mobs){if(m.hp>0&&Math.hypot(m.x-p.x,m.y-p.y)<m.r+p.r){m.hp-=p.damage;m.hit=.15;p.life=0;break}}}
+ projectiles=projectiles.filter(p=>p.life>0);
+ for(let m of mobs){if(m.hp<=0)continue;let d=Math.hypot(player.x-m.x,player.y-m.y);if(d<320&&d>m.r+player.r+5){m.x+=(player.x-m.x)/d*m.speed*dt;m.y+=(player.y-m.y)/d*m.speed*dt}else if(d<=m.r+player.r+8&&m.atk<=0&&player.inv<=0){player.hp-=m.damage;player.inv=.55;m.atk=1.1;notify('Kamu terkena serangan!')}
+ m.atk=Math.max(0,m.atk-dt);m.hit=Math.max(0,m.hit-dt)}
+ for(let p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}particles=particles.filter(p=>p.life>0);
+ let dead=mobs.filter(m=>m.hp<=0);if(dead.length){for(let m of dead){addXP(m.xp);player.money+=m.money;kills++;}mobs=mobs.filter(m=>m.hp>0);if(!questDone&&kills>=3){questDone=true;player.xp+=120;player.money+=80;notify('QUEST SELESAI! +120 XP · +80 Beli');}if(mobs.length<7){let a=islands[activeIsland],t=enemyTypes[activeIsland];for(let i=0;i<5;i++)mobs.push({x:a.cx+(Math.random()-.5)*a.rx,y:a.cy+(Math.random()-.5)*a.ry,hp:t.hp,maxHp:t.hp,r:15+activeIsland*2,damage:t.damage,xp:t.xp,money:t.money,color:t.color,speed:t.speed,name:t.name,hit:0,atk:0})}}
+ if(player.hp<=0){player.hp=player.maxHp;player.x=islands[activeIsland].cx;player.y=islands[activeIsland].cy;player.money=Math.max(0,player.money-20);notify('Kamu kembali ke dermaga! -20 Beli')}
+ if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)document.getElementById('toast').style.opacity=0}
+}
+function render(){drawWorld();
+ for(let m of mobs){let sx=m.x-cam.x+W/2,sy=m.y-cam.y+H/2;drawActor(m.x,m.y,m.r,m.hit?'#fff':m.color,Math.atan2(player.y-m.y,player.x-m.x));ctx.fillStyle='#15232c';ctx.fillRect(sx-20,sy-m.r-18,40,5);ctx.fillStyle='#ff5b55';ctx.fillRect(sx-20,sy-m.r-18,40*Math.max(0,m.hp/m.maxHp),5);ctx.font='11px Arial';ctx.textAlign='center';ctx.fillStyle='white';ctx.fillText(m.name,sx,sy-m.r-22)}
+ for(let p of projectiles){circle(p.x-cam.x+W/2,p.y-cam.y+H/2,p.r,p.color)}
+ for(let p of particles){ctx.globalAlpha=Math.max(0,p.life*2);circle(p.x-cam.x+W/2,p.y-cam.y+H/2,p.r,p.color);ctx.globalAlpha=1}
+ drawActor(player.x,player.y,player.r,player.inv?'#fff':'#2476c7',player.dir,true);
+ ctx.fillStyle='#fff';ctx.font='bold 13px Arial';ctx.textAlign='center';ctx.fillText('KAMU',W/2,H/2-34);
+ let lvneed=100+(player.level-1)*65;document.getElementById('level').textContent='Level '+player.level+' · '+(player.level<8?'Rookie':player.level<18?'Adventurer':'Sea Legend');
+ document.getElementById('hp').style.width=(player.hp/player.maxHp*100)+'%';document.getElementById('xp').style.width=(player.xp/lvneed*100)+'%';document.getElementById('money').textContent='฿ '+player.money+' Beli';document.getElementById('island').textContent='Pulau: '+islands[activeIsland].name;
+ document.getElementById('questProgress').textContent=Math.min(kills,3)+' / 3'+(questDone?' · Selesai':'');document.getElementById('questText').textContent=questDone?'Cari pulau berikutnya!':'Kalahkan 3 '+enemyTypes[activeIsland].name;
+ for(let i=1;i<=3;i++)document.getElementById('cd'+i).textContent=cooldown[i-1]===0?'Siap':cooldown[i-1].toFixed(1)+'s';
+}
+let last=0,started=false;function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;if(started){update(dt);render()}requestAnimationFrame(loop)}requestAnimationFrame(loop);
+document.getElementById('play').onclick=()=>{document.getElementById('start').style.display='none';started=true;spawn();notify('Selamat datang, petualang!')};
+})();
+</script></body></html>
